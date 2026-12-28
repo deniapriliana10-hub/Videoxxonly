@@ -151,16 +151,6 @@ function adminPage() {
       <p id="message" role="status"></p>
       <div id="links">Memuat link…</div>
     </section>
-    <section class="card" style="margin-top:18px">
-      <h2 style="margin:0 0 8px">Link saya (rotasi klik)</h2>
-      <p>Setiap 5 klik ke link tujuan asli, klik ke-6 diarahkan ke link kamu di bawah ini, lalu berulang. Kosongkan dan simpan untuk mematikan rotasi.</p>
-      <form id="promo-form">
-        <div class="row" style="grid-template-columns:1fr auto">
-          <input id="promo-url" type="url" placeholder="https://link-kamu.example/tujuan">
-          <button type="submit">Simpan link saya</button>
-        </div>
-      </form>
-    </section>
     <script>
       const message = document.querySelector('#message');
       const linksBox = document.querySelector('#links');
@@ -228,27 +218,9 @@ function adminPage() {
         } catch (error) { message.textContent = error.message; }
       });
 
-      async function loadSettings() {
-        const { settings } = await api('/api/settings');
-        document.querySelector('#promo-url').value = settings.promo_url || '';
-      }
 
-      document.querySelector('#promo-form').addEventListener('submit', async (event) => {
-        event.preventDefault();
-        message.textContent = 'Menyimpan link saya…';
-        try {
-          const data = await api('/api/settings', {
-            method: 'PUT',
-            body: JSON.stringify({ promo_url: document.querySelector('#promo-url').value.trim() })
-          });
-          message.textContent = data.settings.promo_url
-            ? 'Rotasi aktif: 5 klik ke tujuan, klik ke-6 ke link kamu.'
-            : 'Rotasi dimatikan. Semua klik ke link tujuan.';
-        } catch (error) { message.textContent = error.message; }
-      });
 
       loadLinks().catch(error => { linksBox.textContent = error.message; });
-      loadSettings().catch(error => { message.textContent = error.message; });
     </script>`);
 }
 
