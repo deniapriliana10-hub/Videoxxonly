@@ -1,0 +1,3 @@
+# Salin file ini menjadi .dev.vars untuk menjalankan lokal.
+# Ganti dengan token panjang dan acak. Jangan commit .dev.vars.
+ADMIN_TOKEN=ganti-dengan-token-admin-yang-panjang-dan-acak
