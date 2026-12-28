@@ -122,9 +122,9 @@ function pageShell(title, content) {
 }
 
 function loginPage(error = "") {
-  return pageShell("Login Shortlink", `
+  return pageShell("Login Shortlinknya Mang Deni", `
     <section class="card" style="max-width:460px;margin:8vh auto 0">
-      <h1>Shortlink Admin</h1>
+      <h1>Shortlinknya Mang Deni</h1>
       <p>Masuk dengan token admin yang kamu simpan sebagai secret <code>ADMIN_TOKEN</code> di Cloudflare.</p>
       ${error ? `<p style="color:#b42318;font-weight:700">${escapeHtml(error)}</p>` : ""}
       <form method="post" action="/login">
@@ -135,9 +135,9 @@ function loginPage(error = "") {
 }
 
 function adminPage() {
-  return pageShell("Dashboard Shortlink", `
+  return pageShell("Dashboard Shortlinknya Mang Deni", `
     <div class="top">
-      <div><h1>Shortlink</h1><p>Buat link pendek dengan slug sendiri, lalu pantau jumlah kliknya.</p></div>
+      <div><h1>Shortlinknya Mang Deni</h1><p>Buat link pendek dengan slug sendiri, lalu pantau jumlah kliknya.</p></div>
       <form method="post" action="/logout"><button class="secondary" type="submit">Keluar</button></form>
     </div>
     <section class="card">
