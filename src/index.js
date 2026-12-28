@@ -151,6 +151,16 @@ function adminPage() {
       <p id="message" role="status"></p>
       <div id="links">Memuat link…</div>
     </section>
+    <section class="card" style="margin-top:18px">
+      <h2 style="margin:0 0 8px">Link saya (rotasi klik)</h2>
+      <p>Setiap 5 klik ke link tujuan asli, klik ke-6 diarahkan ke link kamu di bawah ini, lalu berulang. Kosongkan dan simpan untuk mematikan rotasi.</p>
+      <form id="promo-form">
+        <div class="row" style="grid-template-columns:1fr auto">
+          <input id="promo-url" type="url" placeholder="https://link-kamu.example/tujuan">
+          <button type="submit">Simpan link saya</button>
+        </div>
+      </form>
+    </section>
     <script>
       const message = document.querySelector('#message');
       const linksBox = document.querySelector('#links');
@@ -218,8 +228,48 @@ function adminPage() {
         } catch (error) { message.textContent = error.message; }
       });
 
+      async function loadSettings() {
+        const { settings } = await api('/api/settings');
+        document.querySelector('#promo-url').value = settings.promo_url || '';
+      }
+
+      document.querySelector('#promo-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        message.textContent = 'Menyimpan link saya…';
+        try {
+          const data = await api('/api/settings', {
+            method: 'PUT',
+            body: JSON.stringify({ promo_url: document.querySelector('#promo-url').value.trim() })
+          });
+          message.textContent = data.settings.promo_url
+            ? 'Rotasi aktif: 5 klik ke tujuan, klik ke-6 ke link kamu.'
+            : 'Rotasi dimatikan. Semua klik ke link tujuan.';
+        } catch (error) { message.textContent = error.message; }
+      });
+
       loadLinks().catch(error => { linksBox.textContent = error.message; });
+      loadSettings().catch(error => { message.textContent = error.message; });
     </script>`);
+}
+
+async function getSettings(env) {
+  const result = await env.DB.prepare("SELECT key, value FROM settings").all();
+  const settings = { promo_url: "" };
+  for (const row of result.results || []) {
+    if (row.key === "promo_url") settings.promo_url = row.value || "";
+  }
+  return settings;
+}
+
+async function updateSettings(request, env) {
+  const body = await request.json().catch(() => null);
+  const raw = body && typeof body.promo_url === "string" ? body.promo_url.trim() : "";
+  const promoUrl = raw ? validTargetUrl(raw) : "";
+  if (raw && !promoUrl) return json({ error: "Link kamu harus diawali http:// atau https://." }, 400);
+  await env.DB.prepare(
+    "INSERT INTO settings (key, value) VALUES ('promo_url', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+  ).bind(promoUrl).run();
+  return json({ settings: { promo_url: promoUrl } });
 }
 
 async function listLinks(env) {
@@ -319,6 +369,13 @@ export default {
       return html(adminPage());
     }
 
+    if (path === "/api/settings") {
+      if (!(await isAuthenticated(request, env))) return json({ error: "Belum login." }, 401);
+      if (request.method === "GET") return json({ settings: await getSettings(env) });
+      if (request.method === "PUT") return updateSettings(request, env);
+      return json({ error: "Endpoint tidak ditemukan." }, 404);
+    }
+
     if (path === "/api/links" || path.startsWith("/api/links/")) {
       if (!(await isAuthenticated(request, env))) return json({ error: "Belum login." }, 401);
       if (path === "/api/links" && request.method === "GET") return json({ links: await listLinks(env) });
@@ -331,9 +388,12 @@ export default {
 
     if (request.method === "GET" && /^\/[^/]+$/.test(path)) {
       const slug = decodeURIComponent(path.slice(1));
-      const link = await env.DB.prepare("SELECT url FROM links WHERE slug = ?").bind(slug).first();
+      const link = await env.DB.prepare(
+        "UPDATE links SET clicks = clicks + 1 WHERE slug = ? RETURNING url, clicks",
+      ).bind(slug).first();
       if (!link) return html(pageShell("Link tidak ditemukan", "<section class='card'><h1>Link tidak ditemukan</h1><p>Shortlink ini tidak ada atau sudah dihapus.</p></section>"), 404);
-      ctx.waitUntil(env.DB.prepare("UPDATE links SET clicks = clicks + 1 WHERE slug = ?").bind(slug).run());
+      const { promo_url: promoUrl } = await getSettings(env);
+      if (promoUrl && Number(link.clicks) % 6 === 0) return Response.redirect(promoUrl, 302);
       return Response.redirect(link.url, 302);
     }
 

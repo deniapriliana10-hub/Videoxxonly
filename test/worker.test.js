@@ -4,6 +4,7 @@ import worker from "../src/index.js";
 
 function createEnv() {
   const links = new Map();
+  const settings = new Map();
   const DB = {
     prepare(sql) {
       let values = [];
@@ -13,13 +14,26 @@ function createEnv() {
           return statement;
         },
         async all() {
+          if (sql.includes("FROM settings")) {
+            return { results: [...settings.entries()].map(([key, value]) => ({ key, value })) };
+          }
           return { results: [...links.values()].sort((a, b) => b.created_at.localeCompare(a.created_at)) };
         },
         async first() {
+          if (sql.includes("RETURNING")) {
+            const link = links.get(values[0]);
+            if (!link) return null;
+            link.clicks += 1;
+            return { url: link.url, clicks: link.clicks };
+          }
           const link = links.get(values[0]);
           return link ? { url: link.url } : null;
         },
         async run() {
+          if (sql.includes("INTO settings")) {
+            settings.set("promo_url", values[0]);
+            return { meta: { changes: 1 } };
+          }
           if (sql.startsWith("INSERT")) {
             const [slug, url, created_at, updated_at] = values;
             if (links.has(slug)) throw new Error("UNIQUE constraint failed");
@@ -48,7 +62,7 @@ function createEnv() {
       return statement;
     },
   };
-  return { DB, ADMIN_TOKEN: "token-rahasia-untuk-test", links };
+  return { DB, ADMIN_TOKEN: "token-rahasia-untuk-test", links, settings };
 }
 
 const ctx = { waitUntil(promise) { return promise; } };
@@ -115,4 +129,33 @@ test("login membuat sesi admin", async () => {
   }), env, ctx);
   assert.equal(response.status, 303);
   assert.match(response.headers.get("set-cookie"), /shortlink_session=/);
+});
+
+test("rotasi: 5 klik ke tujuan, klik ke-6 ke link pemilik", async () => {
+  const env = createEnv();
+  const auth = { authorization: `Bearer ${env.ADMIN_TOKEN}`, "content-type": "application/json" };
+  await worker.fetch(new Request("https://link.example/api/links", {
+    method: "POST", headers: auth,
+    body: JSON.stringify({ slug: "promo", url: "https://example.com/tujuan" }),
+  }), env, ctx);
+  const setResponse = await worker.fetch(new Request("https://link.example/api/settings", {
+    method: "PUT", headers: auth,
+    body: JSON.stringify({ promo_url: "https://example.com/link-saya" }),
+  }), env, ctx);
+  assert.equal(setResponse.status, 200);
+
+  const destinations = [];
+  for (let i = 0; i < 7; i += 1) {
+    const response = await worker.fetch(new Request("https://link.example/promo"), env, ctx);
+    destinations.push(response.headers.get("location"));
+  }
+  assert.deepEqual(destinations, [
+    "https://example.com/tujuan",
+    "https://example.com/tujuan",
+    "https://example.com/tujuan",
+    "https://example.com/tujuan",
+    "https://example.com/tujuan",
+    "https://example.com/link-saya",
+    "https://example.com/tujuan",
+  ]);
 });
