@@ -1,16 +1,17 @@
 name = "shortlink"
 main = "src/index.js"
-compatibility_date = "2026-12-29"
+compatibility_date = "2026-12-28"
 workers_dev = true
 
-# Setelah membuat database D1, ganti database_id di bawah dengan ID dari Cloudflare.
 [[d1_databases]]
 binding = "DB"
-database_name = "shortlink-db"
-database_id = "GANTI_DENGAN_DATABASE_ID"
+database_name = "shortlink"
+database_id = "389b5b73-1afb-457d-8924-e2357db084a8"
 
-# Untuk memakai domain sendiri, hapus tanda # pada dua baris berikut
-# lalu ganti domainnya. Domain harus sudah aktif di akun Cloudflare yang sama.
-# [[routes]]
-# pattern = "link.domainkamu.com"
-# custom_domain = true
+[[routes]]
+pattern = "vid4u.sbs"
+custom_domain = true
+
+[[routes]]
+pattern = "www.vid4u.sbs"
+custom_domain = true
